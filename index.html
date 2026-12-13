@@ -2920,6 +2920,171 @@ renderSession=function(){
 
 // V7.5.4 : le nouveau type de pompes libres a son propre identifiant,
 // distinct des anciens IDs exclus par le filtre de migration.
+
+// V9 — programme hybride validé le 13/12/2026, chronométrage de séance et audio iOS renforcé.
+const V9_START='2026-12-14';
+data.v9 ||= {sessionClocks:{},customWods:[],soundReady:false};
+data.v9.sessionClocks ||= {};
+data.v9.customWods ||= [];
+
+const V9_PROGRAMMES={
+ v9UpperA:[
+  ['Développé couché barre','4 × 6–10 · 85 kg · conserver 1 à 3 répétitions en réserve',4,85,8,150],
+  ['Tirage vertical neutre serré','3 × 8–12 · paumes face à face',3,70,10,120],
+  ['Développé incliné haltères','3 × 8–12 · banc à 30°',3,22,10,120],
+  ['Rowing poitrine soutenue','3 × 10–12 · buste maintenu contre le coussin · prise moyenne à large',3,40,11,90],
+  ['Élévations latérales','3 × 12–20 · mouvement contrôlé',3,8,15,60],
+  ['Extension triceps à la poulie','3 × 10–15',3,35,12,60]
+ ],
+ v9Legs:[
+  ['Belt squat','3 × 10–12 · amplitude confortable',3,50,10,120],
+  ['Presse à cuisses','3 × 10–12 · arrêter si douleur rotulienne',3,60,10,120],
+  ['Hip thrust','3 × 10–12 · sans hyperextension lombaire',3,40,10,120],
+  ['Leg curl couché','4 × 10–12',4,35,10,90],
+  ['Mollets barre guidée','3 × 15–20',3,40,15,60],
+  ['Relevés de genoux chaise romaine','3 × 12–15 · bassin contrôlé',3,'',12,45],
+  ['Gainage sur les coudes','3 × 60 s',3,'',60,45]
+ ],
+ v9UpperB:[
+  ['Tirage vertical pronation','4 × 8–12 · prise moyennement large',4,60,10,120],
+  ['Tirage horizontal neutre serré','3 × 10–12',3,60,10,120],
+  ['Développé couché haltères','4 × 8–12 · banc plat',4,30,10,120],
+  ['Face pull','3 × 12–15',3,40,13,75],
+  ['Élévations latérales','3 × 12–20',3,6,15,60],
+  ['Curl biceps machine','3 × 10–12 · prise classique indolore',3,90,10,75],
+  ['Curl biceps poulie basse, dos à la poulie','2 × 12–15 · barre, câble entre les jambes',2,35,12,75]
+ ]
+};
+Object.assign(EX,Object.fromEntries(Object.entries(V9_PROGRAMMES).map(([id,list])=>[id,structuredClone(list)])));
+const V9_SESSIONS=[
+ {id:'v9UpperA',name:'UPPER A — Pectoraux',day:-1,kind:'strength'},
+ {id:'v9WodA',name:'WOD A — Cardio / Abdos / Pompes',day:-1,kind:'wodv9'},
+ {id:'v9Legs',name:'LEGS — Jambes',day:-1,kind:'strength'},
+ {id:'v9UpperB',name:'UPPER B — Dos',day:-1,kind:'strength'},
+ {id:'v9WodB',name:'WOD B — Full Body',day:-1,kind:'wodv9'}
+];
+for(const session of V9_SESSIONS)if(!sessions.some(x=>x.id===session.id))sessions.push(session);
+const v9Muscle=V75_CATALOG.find(x=>x[0]==='Musculation');
+if(v9Muscle)v9Muscle[1]=[['v9UpperA','UPPER A — Pectoraux'],['v9Legs','LEGS — Jambes'],['v9UpperB','UPPER B — Dos'],...v9Muscle[1].filter(x=>!String(x[0]).startsWith('v9'))];
+const v9Condition=V75_CATALOG.find(x=>x[0]==='Condition physique');
+if(v9Condition)v9Condition[1]=[['v9WodA','WOD A — Cardio / Abdos / Pompes'],['v9WodB','WOD B — Full Body'],...v9Condition[1].filter(x=>!String(x[0]).startsWith('v9'))];
+
+const v9ScheduledBefore=scheduledIds,v9AllBefore=all;
+function v9DefaultPlan(d){return [['v9UpperA'],['v9WodA'],['v9Legs'],[],['v9UpperB'],['v9WodB'],[]][idx(d)].slice()}
+scheduledIds=function(d){
+ if(d<V9_START)return v9ScheduledBefore(d);
+ if(v10Vacation(d)?.mode==='free'||v10Vacation(d)?.mode==='pause'||v6InstructionAt(d)||paused81(d))return v9ScheduledBefore(d);
+ if(Object.prototype.hasOwnProperty.call(data.schedule||{},d))return data.schedule[d].filter(id=>sessions.some(s=>s.id===id));
+ return v9DefaultPlan(d);
+};
+all=function(d){return d<V9_START?v9AllBefore(d):scheduledIds(d).map(id=>sessions.find(s=>s.id===id)).filter(Boolean)};
+
+function v9ClockKey(){return date+'|'+openId}
+function v9Clock(){return data.v9.sessionClocks[v9ClockKey()]||{elapsed:0,running:false,startedAt:null}}
+function v9Elapsed(clock=v9Clock()){return Math.max(0,Number(clock.elapsed)||0)+(clock.running&&clock.startedAt?Math.max(0,Math.floor((Date.now()-clock.startedAt)/1000)):0)}
+function v9ClockText(seconds){seconds=Math.max(0,Math.floor(seconds||0));return String(Math.floor(seconds/3600)).padStart(2,'0')+':'+String(Math.floor(seconds/60)%60).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')}
+let v9ClockHandle=null;
+function v9ClockTick(){const el=document.querySelector('[data-v9-session-time]');if(el)el.textContent=v9ClockText(v9Elapsed())}
+function v9ClockPanel(){
+ const c=v9Clock(),elapsed=v9Elapsed(c),saved=get(openId,date).durationSeconds;
+ return `<section class="card v9-session-clock"><div class="row"><div><b>Durée réelle de la séance</b><p class="mini">Chronomètre indépendant des temps de repos.</p></div><strong data-v9-session-time>${v9ClockText(elapsed)}</strong></div><div class="actions"><button class="primary" data-v9-clock="${c.running?'pause':'start'}">${c.running?'Pause':'▶ Démarrer / reprendre'}</button><button data-v9-clock="finish" ${!elapsed&&!c.running?'disabled':''}>■ Terminer</button><button data-v9-clock="reset" ${!elapsed&&!c.running?'disabled':''}>Remettre à zéro</button></div>${saved?`<p class="mini ok">Dernière durée enregistrée : ${v9ClockText(saved)}</p>`:''}</section>`;
+}
+function v9StopClockLoop(){clearInterval(v9ClockHandle);v9ClockHandle=null}
+function v9StartClockLoop(){v9StopClockLoop();v9ClockTick();v9ClockHandle=setInterval(v9ClockTick,1000)}
+
+const v9SessionBefore=renderSession;
+function v9WodRows(id){
+ const a=id==='v9WodA';
+ const items=a?[
+  ['BikeErg','15 calories'],['Pompes','20 répétitions'],['Relevés de genoux à l’espalier','12 répétitions contrôlées'],['Jumping jacks','30 répétitions'],['Gainage sur les coudes','30 secondes']
+ ]:[
+  ['BikeErg','15 calories'],['Développé couché barre','10 répétitions · 45 kg'],['Rowing haltères avec appui poitrine','10 répétitions · 15 kg/main'],['Squats au poids du corps','15 répétitions'],['Burpees classiques','8 répétitions']
+ ];
+ return items.map(([name,target],i)=>`<label class="card v9-wod-step"><input type="checkbox" data-check="${i}" ${get(id,date).checks?.[i]?'checked':''}><span><b>${esc(name)}</b><small>${esc(target)}</small></span></label>`).join('');
+}
+function v9WodSession(id){
+ const a=id==='v9WodA',v=get(id,date),rounds=Number(v.rounds)||0;
+ return `<button data-back="1">← Retour</button><div class="card"><h2>${a?'WOD A — Cardio / Abdos / Pompes':'WOD B — Full Body'}</h2><p class="mini">${date} · durée cible 50 min</p></div>${v9ClockPanel()}
+ <section class="card"><h3>1. Échauffement · ${a?'5':'10'} min</h3><button data-v9-countdown="${a?300:600}" data-v9-title="ÉCHAUFFEMENT">▶ Lancer le chrono</button></section>
+ <section class="card"><h3>2. AMRAP · 20 min</h3><p class="mini">Enchaîne des tours propres. Ne va pas à l’échec.</p><button class="primary" data-v9-countdown="1200" data-v9-title="AMRAP 20 MIN">▶ Lancer l’AMRAP</button>${v9WodRows(id)}<div class="v9-rounds"><button data-v9-round="-1" ${rounds<=0?'disabled':''}>−</button><strong>${rounds} tour${rounds>1?'s':''}</strong><button data-v9-round="1">＋ Tour</button></div><label>Répétitions supplémentaires<input data-field="extraReps" type="number" min="0" value="${esc(v.extraReps||'')}"></label></section>
+ <section class="card"><h3>3. ${a?'Endurance zone 2 · 20 min':'Intervalles BikeErg · 15 min'}</h3>${a?'<p>125–140 W · allure permettant de parler.</p><button data-v9-countdown="1200" data-v9-title="ZONE 2">▶ Lancer 20 min</button>':'<p>10 cycles : 30 s à 200–230 W / 60 s à 90–110 W.</p><button data-v9-interval="1">▶ Lancer les 10 intervalles</button>'}</section>
+ <section class="card"><h3>4. Retour au calme · 5 min</h3><button data-v9-countdown="300" data-v9-title="RETOUR AU CALME">▶ Lancer 5 min</button></section>
+ <section class="card"><div class="grid">${formInput('RPE global /10','sessionRpe',v.sessionRpe||'')}${formInput('Fatigue /10','fatigue',v.fatigue||'')}${formInput('Douleur genou /10','knee',v.knee||'')}${formInput('Douleur dos /10','back',v.back||'')}${formInput('Douleur avant-bras /10','arm',v.arm||'')}</div><label>Notes<textarea data-field="notes">${esc(v.notes||'')}</textarea></label><div class="actions"><button class="primary" data-save="1">✓ Terminer et enregistrer</button><button data-back="1">Retour</button></div></section>`;
+}
+renderSession=function(){
+ const s=sessions.find(x=>x.id===openId);
+ if(s?.kind==='wodv9')return v9WodSession(s.id);
+ let html=v9SessionBefore();
+ if(s&&['v9UpperA','v9Legs','v9UpperB'].includes(s.id))html=html.replace('<div class="card"><h2>',v9ClockPanel()+'<div class="card"><h2>');
+ return html;
+};
+
+// Son fiable au premier plan : fichier audio préchargé + Web Audio existant + vibration.
+const v9AlarmAudio=new Audio('./alarm.wav');
+v9AlarmAudio.preload='auto';v9AlarmAudio.playsInline=true;
+async function v9PrimeSound(){
+ try{
+  if(navigator.audioSession)try{navigator.audioSession.type='playback'}catch{}
+  v9AlarmAudio.volume=.01;v9AlarmAudio.currentTime=0;
+  await v9AlarmAudio.play();v9AlarmAudio.pause();v9AlarmAudio.currentTime=0;v9AlarmAudio.volume=1;
+  data.v9.soundReady=true;persist();
+ }catch{}
+ return unlockTimerAudio();
+}
+async function v9PlayAlarm(){
+ if(!data.soundEnabled)return false;
+ let played=false;
+ try{v9AlarmAudio.pause();v9AlarmAudio.currentTime=0;v9AlarmAudio.volume=1;await v9AlarmAudio.play();played=true}catch{}
+ try{const ready=await unlockTimerAudio();if(ready){timerTones(audioCtx.currentTime+.02);played=true}}catch{}
+ navigator.vibrate?.([220,90,220,90,320]);
+ return played;
+}
+finishTimerSound=function(){if(!data.soundEnabled)return;v9PlayAlarm().then(ok=>{timerSoundPending=!ok;if(!ok)showTimerSoundStatus('iOS a suspendu le son. Rouvre l’app puis touche « Tester le son ».')})};
+
+let v9IntervalState=null;
+function v9RunIntervals(){
+ const phases=[];for(let i=0;i<10;i++){phases.push(['EFFORT '+(i+1)+'/10',30]);phases.push(['RÉCUPÉRATION '+(i+1)+'/10',60])}
+ let index=0;
+ const next=()=>{if(index>=phases.length){v9PlayAlarm();return}const [title,sec]=phases[index++];startTimer(sec);const label=document.querySelector('#timerTitle');if(label)label.textContent=title;v9IntervalState=setTimeout(next,sec*1000+250)};
+ clearTimeout(v9IntervalState);next();
+}
+
+document.addEventListener('pointerdown',e=>{if(e.target.closest('button'))v9PrimeSound()},{capture:true,once:true});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.v9Clock){
+  e.preventDefault();e.stopImmediatePropagation();const key=v9ClockKey(),clock=v9Clock(),action=b.dataset.v9Clock;
+  if(action==='start'&&!clock.running){clock.running=true;clock.startedAt=Date.now();data.v9.sessionClocks[key]=clock;v9StartClockLoop()}
+  if(action==='pause'&&clock.running){clock.elapsed=v9Elapsed(clock);clock.running=false;clock.startedAt=null;data.v9.sessionClocks[key]=clock;v9StopClockLoop()}
+  if(action==='finish'){
+   clock.elapsed=v9Elapsed(clock);clock.running=false;clock.startedAt=null;clock.finishedAt=new Date().toISOString();data.v9.sessionClocks[key]=clock;set(openId,date,{durationSeconds:clock.elapsed,sessionStartedAt:clock.firstStartedAt||null,sessionFinishedAt:clock.finishedAt});v9StopClockLoop();
+  }
+  if(action==='reset'&&confirm('Remettre le chronomètre de séance à zéro ?')){data.v9.sessionClocks[key]={elapsed:0,running:false,startedAt:null};v9StopClockLoop()}
+  if(action==='start'&&!clock.firstStartedAt)clock.firstStartedAt=new Date().toISOString();persist();render();return;
+ }
+ if(b.dataset.v9Countdown){e.preventDefault();e.stopImmediatePropagation();v9PrimeSound().then(()=>{startTimer(Number(b.dataset.v9Countdown));const title=document.querySelector('#timerTitle');if(title)title.textContent=b.dataset.v9Title||'CHRONOMÈTRE'});return}
+ if(b.dataset.v9Interval){e.preventDefault();e.stopImmediatePropagation();v9PrimeSound().then(v9RunIntervals);return}
+ if(b.dataset.v9Round){e.preventDefault();e.stopImmediatePropagation();saveDraft();const v=get(openId,date);v.rounds=Math.max(0,(Number(v.rounds)||0)+Number(b.dataset.v9Round));set(openId,date,v);render();return}
+ if(b.dataset.v9SoundTest){e.preventDefault();e.stopImmediatePropagation();data.soundEnabled=true;persist();v9PrimeSound().then(()=>v9PlayAlarm()).then(ok=>alert(ok?'Son du chronomètre opérationnel. Vérifie aussi que le volume de l’iPhone est suffisamment élevé.':'Le son reste bloqué par iOS. Ferme puis rouvre l’application et reteste.'));return}
+},true);
+
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){v9ClockTick();if(timerSoundPending&&data.soundEnabled)v9PlayAlarm()}},true);
+
+const v9SettingsBefore=renderSettings;
+renderSettings=function(){return `<section class="card"><h3>Son des chronomètres</h3><p class="mini">Teste le signal sur cet iPhone. Le volume multimédia doit être audible.</p><button class="primary" data-v9-sound-test="1">🔊 Tester et activer le son</button><p class="mini">Safari iOS peut suspendre une application web verrouillée. Le signal est fiabilisé lorsque l’app reste ouverte ; la vibration sert de secours lorsqu’elle est disponible.</p></section>`+v9SettingsBefore()};
+const v9HeaderBefore=header;
+header=function(){return v9HeaderBefore().replace(/Mon Training V8\.7|V8\.7|V8\b/g,'V9').replace(/forme durable[^<]*/i,'physique athlétique • cardio • performance')};
+const v9RenderBefore=render;
+render=function(){v9RenderBefore();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9 · Hybride');if(v9Clock().running&&openId)v9StartClockLoop()};
+
+const v9Style=document.createElement('style');v9Style.textContent=`
+.v9-session-clock{border-color:#3e8dd8;background:linear-gradient(135deg,#16283c,#1d2025)}
+.v9-session-clock [data-v9-session-time]{font:700 25px ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums;white-space:nowrap;color:#8dc7ff}
+.v9-wod-step{display:flex;align-items:center;gap:12px;margin:8px 0;padding:11px}
+.v9-wod-step input{width:24px;min-height:24px;margin:0}.v9-wod-step span{display:grid;gap:3px}.v9-wod-step small{color:var(--muted)}
+.v9-rounds{display:flex;align-items:center;justify-content:center;gap:16px;margin:15px 0}.v9-rounds strong{font-size:20px;min-width:100px;text-align:center}
+`;document.head.append(v9Style);
+
 render();
 })();
 </script><style id="mt-v603-bottom-navigation">

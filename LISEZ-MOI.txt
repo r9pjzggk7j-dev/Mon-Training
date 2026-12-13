@@ -1,18 +1,21 @@
-Mon Training V8.7
+Mon Training V9 — Hybrid
 
-Dans Progrès, un graphique mensuel réunit le développé couché,
-les pompes et le BikeErg. Chaque courbe a sa couleur et démarre à 100
-à sa première mesure du mois. Un indice de 105 correspond à une
-hausse de 5 % sur cette mesure. Touche un point pour voir la date
-et la valeur réelle. Touche le bouton d’une activité pour afficher
-ou masquer sa courbe.
+NOUVEAUTÉS PRINCIPALES
+- Nouveau planning hybride à partir du lundi 14 décembre 2026.
+- UPPER A, WOD A, LEGS, UPPER B et WOD B.
+- Charges initiales adaptées à l'historique exporté.
+- Ajout, retrait et réorganisation des exercices et séries.
+- Chronomètre global de séance avec durée enregistrée.
+- Chronomètres AMRAP, échauffement, zone 2 et intervalles.
+- Son renforcé pour Safari iOS avec fichier alarm.wav, Web Audio et vibration.
+- Historique antérieur conservé.
 
-Les flèches et le balayage horizontal changent le mois affiché.
-Le développé couché retient les séries de 6 répétitions ou plus,
-les pompes sont totalisées par jour, et le BikeErg retient les
-séances de 20 minutes en continu. Un losange indique un effort à fond.
+INSTALLATION GITHUB
+1. Faire une sauvegarde JSON depuis l'application actuelle.
+2. Décompresser le ZIP.
+3. Remplacer tous les fichiers situés à la racine du dépôt GitHub.
+4. Ne pas oublier alarm.wav : sans lui, l'alerte sonore de secours ne fonctionne pas.
+5. Après le déploiement, rouvrir l'application puis tester le son dans Données.
 
-Avant la mise à jour, exporte une sauvegarde JSON depuis Données.
-Sur GitHub Pages, remplace index.html et sw.js à la racine du dépôt.
-Rouvre l’adresse habituelle dans le même navigateur ou depuis le même
-raccourci iPhone pour retrouver tes données locales.
+LIMITATION IOS
+Safari peut suspendre une application web lorsque l'iPhone est verrouillé. Le son est fiabilisé lorsque l'application reste ouverte ; la programmation Web Audio et la vibration sont conservées comme secours.
