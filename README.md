@@ -1,4 +1,4 @@
-# Mon Training V9 — Hybrid
+# Mon Training V9.1 — Hybrid
 
 Programme hybride personnalisé démarrant le 14 décembre 2026.
 

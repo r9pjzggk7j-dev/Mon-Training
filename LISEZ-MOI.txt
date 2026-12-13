@@ -1,4 +1,8 @@
-Mon Training V9 — Hybrid
+Mon Training V9.1 — Hybrid
+
+CORRECTIONS V9.1
+- Boutons Ajouter une série et Retirer la dernière série visibles sous chaque exercice.
+- Cases supprimées des AMRAP ; validation par le bouton Tour terminé.
 
 NOUVEAUTÉS PRINCIPALES
 - Nouveau planning hybride à partir du lundi 14 décembre 2026.
