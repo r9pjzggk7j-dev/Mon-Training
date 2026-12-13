@@ -3073,9 +3073,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 const v9SettingsBefore=renderSettings;
 renderSettings=function(){return `<section class="card"><h3>Son des chronomètres</h3><p class="mini">Teste le signal sur cet iPhone. Le volume multimédia doit être audible.</p><button class="primary" data-v9-sound-test="1">🔊 Tester et activer le son</button><p class="mini">Safari iOS peut suspendre une application web verrouillée. Le signal est fiabilisé lorsque l’app reste ouverte ; la vibration sert de secours lorsqu’elle est disponible.</p></section>`+v9SettingsBefore()};
 const v9HeaderBefore=header;
-header=function(){return v9HeaderBefore().replace(/Mon Training V8\.7|V8\.7|V8\b/g,'V9.3').replace(/forme durable[^<]*/i,'physique athlétique • cardio • performance')};
+header=function(){return v9HeaderBefore().replace(/Mon Training V8\.7|V8\.7|V8\b/g,'V9.4').replace(/forme durable[^<]*/i,'physique athlétique • cardio • performance')};
 const v9RenderBefore=render;
-render=function(){v9RenderBefore();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.3 · Hybride');if(v9Clock().running&&openId)v9StartClockLoop()};
+render=function(){v9RenderBefore();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.4 · Hybride');if(v9Clock().running&&openId)v9StartClockLoop()};
 
 
 
@@ -3104,7 +3104,7 @@ renderSession=function(){
 };
 
 const v91RenderBefore=render;
-render=function(){v91RenderBefore();v91SeriesControls();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.3 · Hybride')};
+render=function(){v91RenderBefore();v91SeriesControls();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.4 · Hybride')};
 document.addEventListener('click',e=>{
  const add=e.target.closest('[data-v91-add-set]'),remove=e.target.closest('[data-v91-remove-set]');
  if(!add&&!remove)return;
@@ -3123,6 +3123,70 @@ document.addEventListener('click',e=>{
  }
  set(openId,date,v);render();
 },true);
+
+
+// V9.4 — bibliothèque facultative de WOD classiques.
+const V94_WODS=[
+ {id:'v94Cindy',name:'Cindy',format:'AMRAP',seconds:1200,duration:'20 min',difficulty:'Intermédiaire',equipment:'Barre de traction',classic:['5 tractions','10 pompes','15 squats au poids du corps'],scaled:['8 rowing TRX ou anneaux','10 pompes (surélevées si nécessaire)','15 squats au poids du corps']},
+ {id:'v94Chelsea',name:'Chelsea',format:'EMOM',seconds:1800,duration:'30 min',difficulty:'Avancé',equipment:'Barre de traction',classic:['Chaque minute : 5 tractions','10 pompes','15 squats au poids du corps'],scaled:['Chaque minute : 6 rowing TRX ou anneaux','8 pompes','12 squats au poids du corps']},
+ {id:'v94Annie',name:'Annie',format:'For Time',seconds:0,duration:'8–15 min',difficulty:'Accessible',equipment:'Corde à sauter',classic:['50-40-30-20-10 double unders','50-40-30-20-10 sit-ups'],scaled:['50-40-30-20-10 sauts simples ou jumping jacks','50-40-30-20-10 sit-ups contrôlés']},
+ {id:'v94Helen',name:'Helen',format:'For Time',seconds:0,duration:'12–20 min',difficulty:'Intermédiaire',equipment:'Course, kettlebell, barre de traction',classic:['3 tours : 400 m de course','21 kettlebell swings','12 tractions'],scaled:['3 tours : 2 min de BikeErg','15 kettlebell swings légers','10 rowing TRX ou anneaux']},
+ {id:'v94Karen',name:'Karen',format:'For Time',seconds:0,duration:'8–15 min',difficulty:'Intermédiaire',equipment:'Wall ball et cible',classic:['150 wall balls'],scaled:['100 wall balls légers','Fractionner dès le départ en séries propres']},
+ {id:'v94Jackie',name:'Jackie',format:'For Time',seconds:0,duration:'10–20 min',difficulty:'Intermédiaire',equipment:'Rameur, barre, traction',classic:['1 000 m rameur','50 thrusters légers','30 tractions'],scaled:['800 m rameur ou 40 calories BikeErg','30 thrusters légers','20 rowing TRX ou anneaux']},
+ {id:'v94Fgb',name:'Fight Gone Bad',format:'Intervalles',seconds:1020,duration:'17 min',difficulty:'Avancé',equipment:'Wall ball, barre, box, rameur',classic:['3 tours · 1 min par atelier','Wall balls','Sumo deadlift high pull','Box jumps','Push press','Calories rameur','1 min de repos entre les tours'],scaled:['3 tours · 1 min par atelier','Squats au poids du corps','Soulevés de terre kettlebell légers','Step-ups','Développés haltères légers','Calories BikeErg','1 min de repos entre les tours']},
+ {id:'v94Fran',name:'Fran',format:'For Time',seconds:0,duration:'5–12 min',difficulty:'Avancé',equipment:'Barre et traction',classic:['21-15-9 thrusters','21-15-9 tractions'],scaled:['21-15-9 thrusters légers','21-15-9 rowing TRX ou anneaux']},
+ {id:'v94Grace',name:'Grace',format:'For Time',seconds:0,duration:'4–12 min',difficulty:'Avancé',equipment:'Barre et disques',classic:['30 épaulés-jetés'],scaled:['30 épaulés-développés avec haltères légers','Priorité à la technique, séries courtes autorisées']},
+ {id:'v94Angie',name:'Angie',format:'For Time',seconds:0,duration:'20–35 min',difficulty:'Avancé',equipment:'Barre de traction',classic:['100 tractions','100 pompes','100 sit-ups','100 squats au poids du corps'],scaled:['50 rowing TRX ou anneaux','50 pompes','50 sit-ups contrôlés','50 squats au poids du corps']}
+];
+for(const w of V94_WODS)if(!sessions.some(s=>s.id===w.id))sessions.push({id:w.id,name:'WOD classique — '+w.name,day:-1,kind:'benchmarkwod'});
+data.v9.wodLibrary ||= {mode:'wods',difficulty:'Tous'};
+let v94LibraryMode='exercises';
+
+function v94WodById(id){return V94_WODS.find(w=>w.id===id)}
+function v94WodCatalog(){
+ const difficulty=data.v9.wodLibrary.difficulty||'Tous',items=V94_WODS.filter(w=>difficulty==='Tous'||w.difficulty===difficulty);
+ return `<section class="card"><h2>WOD classiques</h2><p class="mini">Bibliothèque facultative : aucun de ces WOD n’est ajouté automatiquement à ton programme.</p><div class="actions"><button data-v94-library="exercises">Exercices</button><button class="primary" data-v94-library="wods">WOD classiques</button></div><label>Afficher<select id="v94-difficulty"><option>Tous</option>${['Accessible','Intermédiaire','Avancé'].map(x=>`<option ${difficulty===x?'selected':''}>${x}</option>`).join('')}</select></label><label>Date à planifier<input type="date" id="v94-plan-date" value="${esc(date)}"></label></section>`+
+ items.map(w=>`<details class="card v94-wod-card"><summary><b>${esc(w.name)}</b> <small>${esc(w.format)} · ${esc(w.duration)} · ${esc(w.difficulty)}</small></summary><p class="mini"><b>Matériel :</b> ${esc(w.equipment)}</p><h3>Version classique</h3>${w.classic.map(x=>`<p class="mini">• ${esc(x)}</p>`).join('')}<h3>Version adaptée</h3>${w.scaled.map(x=>`<p class="mini">• ${esc(x)}</p>`).join('')}<div class="actions"><button class="primary" data-v94-now="${w.id}">▶ Faire maintenant</button><button data-v94-plan="${w.id}">＋ Ajouter à la date</button></div></details>`).join('');
+}
+const v94LexiconBefore=renderLexicon;
+renderLexicon=function(){
+ if(v94LibraryMode==='wods')return v94WodCatalog();
+ return `<section class="card"><h2>Bibliothèque</h2><div class="actions"><button class="primary" data-v94-library="exercises">Exercices</button><button data-v94-library="wods">WOD classiques</button></div></section>`+v94LexiconBefore();
+};
+
+function v94WodSession(id){
+ const w=v94WodById(id),v=get(id,date),version=v.wodVersion||'scaled',rows=version==='classic'?w.classic:w.scaled,rounds=Math.max(0,Number(v.rounds)||0);
+ const timer=w.seconds?`<button class="primary" data-v9-countdown="${w.seconds}" data-v9-title="${esc(w.name.toUpperCase())} · ${esc(w.format)}">▶ Lancer ${esc(w.format)} · ${esc(w.duration)}</button>`:'<p class="mini">Utilise le chronomètre global : démarre-le au départ et termine-le à la dernière répétition.</p>';
+ return `<button data-back="1">← Retour</button><div class="card"><h2>${esc(w.name)}</h2><p class="mini">${esc(w.format)} · ${esc(w.duration)} · ${esc(w.difficulty)}</p><p class="mini">Matériel : ${esc(w.equipment)}</p></div>${v9ClockPanel()}<section class="card"><label>Version<select data-field="wodVersion"><option value="scaled" ${version==='scaled'?'selected':''}>Adaptée</option><option value="classic" ${version==='classic'?'selected':''}>Classique</option></select></label><h3>${version==='classic'?'Version classique':'Version adaptée'}</h3>${rows.map(x=>`<div class="v9-wod-step"><span><b>${esc(x)}</b></span></div>`).join('')}${timer}${w.format==='AMRAP'?`<div class="v9-rounds"><button data-v9-round="-1" ${rounds<=0?'disabled':''}>−</button><strong>${rounds} tour${rounds>1?'s':''}</strong><button data-v9-round="1">＋ Tour terminé</button></div><label>Répétitions supplémentaires<input data-field="extraReps" type="number" min="0" value="${esc(v.extraReps||'')}"></label>`:''}${w.format==='For Time'?`<label>Temps réalisé (min:ss)<input data-field="resultTime" type="text" inputmode="numeric" placeholder="ex. 12:34" value="${esc(v.resultTime||'')}"></label>`:''}${w.format==='Intervalles'?`<label>Score total / répétitions<input data-field="score" type="number" min="0" value="${esc(v.score||'')}"></label>`:''}</section><section class="card"><div class="grid">${formInput('RPE global /10','sessionRpe',v.sessionRpe||'')}${formInput('Fatigue /10','fatigue',v.fatigue||'')}</div><label>Notes<textarea data-field="notes">${esc(v.notes||'')}</textarea></label><div class="actions"><button class="primary" data-save="1">✓ Terminer et enregistrer</button><button data-back="1">Retour</button></div></section>`;
+}
+const v94SessionBefore=renderSession;
+renderSession=function(){return v94WodById(openId)?v94WodSession(openId):v94SessionBefore()};
+
+function v94AddToDate(id,d,open=false){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return alert('Choisis une date valide.');
+ const base=scheduledIds(d).slice();
+ if(!base.includes(id)){data.schedule[d]=[...base,id];persist()}
+ date=d;if(open){view='today';openId=id}render();
+ if(!open)alert(v94WodById(id).name+' ajouté au '+d.split('-').reverse().join('/')+'.');
+}
+document.addEventListener('change',e=>{
+ if(e.target.id==='v94-difficulty'){data.v9.wodLibrary.difficulty=e.target.value;persist();render();return}
+ if(e.target.matches('[data-field="wodVersion"]')){saveDraft();render();return}
+},true);
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.v94Library){e.preventDefault();e.stopImmediatePropagation();v94LibraryMode=b.dataset.v94Library;render();return}
+ if(b.dataset.v94Now){e.preventDefault();e.stopImmediatePropagation();v94AddToDate(b.dataset.v94Now,todayISO(),true);return}
+ if(b.dataset.v94Plan){e.preventDefault();e.stopImmediatePropagation();v94AddToDate(b.dataset.v94Plan,document.querySelector('#v94-plan-date')?.value||date,false);return}
+},true);
+
+const v94HeaderBefore=header;
+header=function(){let h=v94HeaderBefore();if(view==='lexicon')h=h.replace('Lexique des exercices','Bibliothèque');return h};
+const v94RenderBefore=render;
+render=function(){v94RenderBefore();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.4 · Hybride')};
+const v94Style=document.createElement('style');v94Style.textContent=`
+.v94-wod-card summary{display:flex;flex-direction:column;gap:5px}.v94-wod-card h3{margin:14px 0 7px}.v94-wod-card p{margin:6px 0}
+`;document.head.append(v94Style);
 
 const v9Style=document.createElement('style');v9Style.textContent=`
 .v9-session-clock{border-color:#3e8dd8;background:linear-gradient(135deg,#16283c,#1d2025)}

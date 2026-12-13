@@ -1,4 +1,10 @@
-Mon Training V9.3 — Hybrid
+Mon Training V9.4 — Hybrid
+
+NOUVEAUTÉS V9.4
+- Bibliothèque facultative de 10 WOD classiques.
+- Versions classique et adaptée, difficulté, durée et matériel.
+- Lancement immédiat ou ajout à une date choisie.
+- Chronomètre et suivi des résultats intégrés.
 
 CORRECTIONS V9.3
 - Tous les défis sont repliés par défaut.
