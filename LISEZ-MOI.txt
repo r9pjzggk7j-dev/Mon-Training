@@ -1,4 +1,13 @@
-Mon Training V9.1 — Hybrid
+Mon Training V9.3 — Hybrid
+
+CORRECTIONS V9.3
+- Tous les défis sont repliés par défaut.
+- Hollow Hold : niveau 1 à 15 s, puis +15 s par niveau jusqu’à 2 min.
+
+CORRECTIONS V9.2
+- Champs douleur genou, dos et avant-bras retirés de la saisie.
+- Les douleurs éventuelles sont à indiquer dans Notes.
+- Les anciennes valeurs restent conservées dans le JSON.
 
 CORRECTIONS V9.1
 - Boutons Ajouter une série et Retirer la dernière série visibles sous chaque exercice.

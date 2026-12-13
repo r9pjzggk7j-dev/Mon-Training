@@ -1645,7 +1645,7 @@ const now=()=>todayISO(),num=x=>Number(x)||0;
 data.challengesV6 ||= {};data.healthV6 ||= {};data.instructionV6 ||= [];data.ignoredActivities ||= {};
 const defs=[
 ['pushups','Pompes classiques','reps',[75,100],'max'],['pullups','Tractions strictes','reps',[12,14,16,18,20,22,24,26],'max'],['dips','Dips','reps',[20,30],'max'],['push2','Pompes en 2 minutes','reps',[60],'max'],
-['plank','Gainage planche','seconds',[300],'max'],['chair','Chaise contre un mur','seconds',[30,60,90,120,150,180],'max'],['hollow','Hollow hold','seconds',[120],'max'],
+['plank','Gainage planche','seconds',[300],'max'],['chair','Chaise contre un mur','seconds',[30,60,90,120,150,180],'max'],['hollow','Hollow hold','seconds',[15,30,45,60,75,90,105,120],'max'],
 ['run','Course à pied','km',[5,8,10],'max'],['runfast','Course chronométrée','seconds',[720,1500],'min',['3 km','5 km']],['ropejump','Corde à sauter','seconds',[300],'max'],
 ['bikeend','BikeErg endurance','minutes',[30,45,60],'max'],['bike10','BikeErg — distance en 10 min','meters',[0],'max'],
 ['assault1','Assault Bike — 20 calories','seconds',[60],'min'],['assault2','Assault Bike — 100 calories','seconds',[0],'min'],
@@ -1675,7 +1675,7 @@ function challengeInput(unit){
 function info(def){const [id,name,unit,steps,mode]=def;const c=data.challengesV6[id]||{};let unlocked=0;for(let i=0;i<steps.length-1;i++){if((c.levels||[]).includes(i))unlocked=i+1;else break}return {id,name,unit,steps,mode,c,unlocked}}
 function available(){let days=Math.max(0,Math.floor((new Date(now()+'T12:00:00')-new Date(data.challengesV6.start+'T12:00:00'))/86400000));return Math.min(defs.length,1+Math.floor(days/7))}
 function challengeUI(){let count=available();let h='<div class="card"><h2>Mes défis</h2><p class="mini">Une nouvelle famille de défis chaque semaine. Les niveaux réussis et les records restent accessibles. Tous les défis peuvent être retentés.</p><p class="v6-record">'+count+' / '+defs.length+' familles déverrouillées</p></div>';
- defs.forEach((def,i)=>{const a=info(def),{c,unlocked,steps,mode,unit}=a;h+='<details class="card" '+(i===0?'open':'')+'><summary><b>'+esc6(a.name)+'</b> <small>'+(i<count?(c.levels?.length?'✓ '+c.levels.length+' palier(s)':'Disponible'):'🔒 Semaine '+(i+1))+'</small></summary>';
+ defs.forEach((def,i)=>{const a=info(def),{c,unlocked,steps,mode,unit}=a;h+='<details class="card"><summary><b>'+esc6(a.name)+'</b> <small>'+(i<count?(c.levels?.length?'✓ '+c.levels.length+' palier(s)':'Disponible'):'🔒 Semaine '+(i+1))+'</small></summary>';
  if(i>=count){h+='<p class="mini">Déverrouillage hebdomadaire automatique.</p></details>';return}
  const labels=def[5]||[];for(let level=0;level<=unlocked;level++){
  const target=steps[level],done=(c.levels||[]).includes(level),attempts=(c.attempts||[]).filter(x=>x.level===level);let best=attempts.length?(mode==='min'?Math.min(...attempts.map(x=>x.value)):Math.max(...attempts.map(x=>x.value))):null;
@@ -3073,9 +3073,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 const v9SettingsBefore=renderSettings;
 renderSettings=function(){return `<section class="card"><h3>Son des chronomètres</h3><p class="mini">Teste le signal sur cet iPhone. Le volume multimédia doit être audible.</p><button class="primary" data-v9-sound-test="1">🔊 Tester et activer le son</button><p class="mini">Safari iOS peut suspendre une application web verrouillée. Le signal est fiabilisé lorsque l’app reste ouverte ; la vibration sert de secours lorsqu’elle est disponible.</p></section>`+v9SettingsBefore()};
 const v9HeaderBefore=header;
-header=function(){return v9HeaderBefore().replace(/Mon Training V8\.7|V8\.7|V8\b/g,'V9.1').replace(/forme durable[^<]*/i,'physique athlétique • cardio • performance')};
+header=function(){return v9HeaderBefore().replace(/Mon Training V8\.7|V8\.7|V8\b/g,'V9.3').replace(/forme durable[^<]*/i,'physique athlétique • cardio • performance')};
 const v9RenderBefore=render;
-render=function(){v9RenderBefore();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.1 · Hybride');if(v9Clock().running&&openId)v9StartClockLoop()};
+render=function(){v9RenderBefore();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.3 · Hybride');if(v9Clock().running&&openId)v9StartClockLoop()};
 
 
 
@@ -3094,8 +3094,17 @@ function v91SeriesControls(){
   (done?.parentElement||exercise).insertAdjacentElement(done?'beforebegin':'beforeend',actions);
  });
 }
+
+// V9.2 — saisie simplifiée : les douleurs sont consignées librement dans Notes.
+// Les anciennes valeurs knee/back/arm restent intactes dans les sauvegardes et l'historique JSON.
+const v92SessionBefore=renderSession;
+renderSession=function(){
+ let html=v92SessionBefore();
+ return html.replace(/<label>Douleur[^<]*<input[^>]*data-field="(?:knee|back|arm)"[^>]*><\/label>/gi,'');
+};
+
 const v91RenderBefore=render;
-render=function(){v91RenderBefore();v91SeriesControls();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.1 · Hybride')};
+render=function(){v91RenderBefore();v91SeriesControls();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.3 · Hybride')};
 document.addEventListener('click',e=>{
  const add=e.target.closest('[data-v91-add-set]'),remove=e.target.closest('[data-v91-remove-set]');
  if(!add&&!remove)return;
