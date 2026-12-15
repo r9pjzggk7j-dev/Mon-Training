@@ -1069,7 +1069,7 @@ function mt534ExportText(kind){const selected=document.querySelector('#sessionDa
  const uniqueDays=new Set(keys.filter(k=>mt534IsSport(k.split('|')[1])).map(k=>k.slice(0,10))).size;
  const rows=keys.map(k=>formatEntry(k,data.entries[k])).join('\n');
  let report=title+'\n'+keys.length+' activités terminées • '+uniqueDays+' jours de sport.\n'+rows;
- if(kind==='coachExport'){const program=Object.keys(EX).map(id=>id.toUpperCase()+' : '+activeEx(id).map(ex=>`${ex[0]} ${ex[2]}×${ex[4]} à ${ex[3]||'?'} kg`).join(' ; ')).join('\n');report=title+'\nPROGRAMME ACTUEL\n'+program+'\nHISTORIQUE 8 SEMAINES\n'+rows;}
+ if(kind==='coachExport'){const program=typeof v95ProgramReport==='function'?v95ProgramReport():Object.keys(EX).map(id=>id.toUpperCase()+' : '+activeEx(id).map(ex=>`${ex[0]} ${ex[2]}×${ex[4]} à ${ex[3]||'?'} kg`).join(' ; ')).join('\n');report=title+'\nPROGRAMME ACTUEL\n'+program+'\nHISTORIQUE 8 SEMAINES\n'+rows;}
  mt534ShowCopy(report,title);
 }
 // Intercepter AVANT les anciens écouteurs ; une seule logique d'export.
@@ -2471,14 +2471,15 @@ currentEx=function(id,i){
  const snapshot=id===openId?get(id,date).exerciseSnapshot:null;
  return (snapshot||template81(id,date))?.[i]||currentBefore81(id,i);
 };
-function history81(id,name,day){
+function history81(id,name,day,localOnly=false){
  const ids=[id,...({pull39:['pull'],push39:['push'],legs39:['legs'],upper39:['upper']}[id]||[])];
  const result=[];
  for(const [key,v] of Object.entries(data.entries).sort(([a],[b])=>b.localeCompare(a))){
-  const [d,sid]=key.split('|');if(d>=day||!ids.includes(sid)||!v?.done)continue;
+  const [d,sid]=key.split('|');if(d>=day||(!ids.includes(sid)&&!(id.startsWith('v9')&&!localOnly))||!v?.done)continue;
   const ex=v.exerciseSnapshot||template81(sid,d)||(d>=V8_START&&V8_PROGRAMMES[sid])||V74_PROGRAMMES[sid]||EX[sid]||[];
-  const i=Object.keys(ex).find(i=>ex[i]?.[0]===name&&!v.hiddenExercises?.[i]);
+  const i=Object.keys(ex).find(i=>!v.hiddenExercises?.[i]&&(ex[i]?.[0]===name||(id.startsWith('v9')&&!localOnly&&name&&v95ExerciseKey(ex[i]?.[0])===v95ExerciseKey(name))));
   if(i===undefined)continue;
+  if(id.startsWith('v9')&&!localOnly&&/rowing poitrine/i.test(name)&&/tirage horizontal/i.test(v.notes||''))continue;
   const rows=Object.values(v.sets?.[i]||{}).filter(row=>row&&typeof row==='object');
   if(rows.some(row=>Number(row.reps)>0))result.push({date:d,entry:v,rows});
  }
@@ -2490,7 +2491,7 @@ function prepareStrength81(id){
  if(v.done||v.v6Prefilled||Object.keys(v.sets||{}).length)return;
  const ex=structuredClone(activeEx(id)),sets=[],extra={...v.extraSets};
  ex.forEach((item,i)=>{
-  const prev=history81(id,item[0],date)[0];if(!prev)return;
+  const prev=history81(id,item[0],date,true)[0];if(!prev)return;
   sets[i]=prev.rows.map(r=>({kg:r.kg??'',reps:r.reps??'',rpe:r.rpe??''}));
   if(template81(id,date)){
    sets[i]=sets[i].slice(0,item[2]);extra[i]=0;
@@ -2942,7 +2943,7 @@ const V9_PROGRAMMES={
   ['Hip thrust','3 × 10–12 · sans hyperextension lombaire',3,40,10,120],
   ['Leg curl couché','4 × 10–12',4,35,10,90],
   ['Mollets barre guidée','3 × 15–20',3,40,15,60],
-  ['Relevés de genoux chaise romaine','3 × 12–15 · bassin contrôlé',3,'',12,45],
+  ['Hollow Hold groupé','3 × 15–20 s · contrôle du bassin, sans douleur',3,'',15,45],
   ['Gainage sur les coudes','3 × 60 s',3,'',60,45]
  ],
  v9UpperB:[
@@ -2996,7 +2997,7 @@ const v9SessionBefore=renderSession;
 function v9WodRows(id){
  const a=id==='v9WodA';
  const items=a?[
-  ['BikeErg','15 calories'],['Pompes','20 répétitions'],['Relevés de genoux à l’espalier','12 répétitions contrôlées'],['Jumping jacks','30 répétitions'],['Gainage sur les coudes','30 secondes']
+  ['BikeErg','15 calories'],['Pompes','20 répétitions'],(v95Variant(get(id,date))==='legacy'?['Relevés de genoux à l’espalier','12 répétitions contrôlées']:['Toes-to-Bar','6 répétitions contrôlées']),['Jumping jacks','30 répétitions'],['Gainage sur les coudes','30 secondes']
  ]:[
   ['BikeErg','15 calories'],['Développé couché barre','10 répétitions · 45 kg'],['Rowing haltères avec appui poitrine','10 répétitions · 15 kg/main'],['Squats au poids du corps','15 répétitions'],['Burpees classiques','8 répétitions']
  ];
@@ -3009,7 +3010,7 @@ function v9WodSession(id){
  <section class="card"><h3>2. AMRAP · 20 min</h3><p class="mini">Enchaîne des tours propres. Ne va pas à l’échec.</p><button class="primary" data-v9-countdown="1200" data-v9-title="AMRAP 20 MIN">▶ Lancer l’AMRAP</button>${v9WodRows(id)}<div class="v9-rounds"><button data-v9-round="-1" ${rounds<=0?'disabled':''}>−</button><strong>${rounds} tour${rounds>1?'s':''}</strong><button data-v9-round="1">＋ Tour terminé</button></div><label>Répétitions supplémentaires<input data-field="extraReps" type="number" min="0" value="${esc(v.extraReps||'')}"></label></section>
  <section class="card"><h3>3. ${a?'Endurance zone 2 · 20 min':'Intervalles BikeErg · 15 min'}</h3>${a?'<p>125–140 W · allure permettant de parler.</p><button data-v9-countdown="1200" data-v9-title="ZONE 2">▶ Lancer 20 min</button>':'<p>10 cycles : 30 s à 200–230 W / 60 s à 90–110 W.</p><button data-v9-interval="1">▶ Lancer les 10 intervalles</button>'}</section>
  <section class="card"><h3>4. Retour au calme · 5 min</h3><button data-v9-countdown="300" data-v9-title="RETOUR AU CALME">▶ Lancer 5 min</button></section>
- <section class="card"><div class="grid">${formInput('RPE global /10','sessionRpe',v.sessionRpe||'')}${formInput('Fatigue /10','fatigue',v.fatigue||'')}${formInput('Douleur genou /10','knee',v.knee||'')}${formInput('Douleur dos /10','back',v.back||'')}${formInput('Douleur avant-bras /10','arm',v.arm||'')}</div><label>Notes<textarea data-field="notes">${esc(v.notes||'')}</textarea></label><div class="actions"><button class="primary" data-save="1">✓ Terminer et enregistrer</button><button data-back="1">Retour</button></div></section>`;
+ <section class="card"><div class="grid">${formInput('RPE global /10','sessionRpe',v.sessionRpe||'')}${formInput('Fatigue /10','fatigue',v.fatigue||'')}</div><label>Notes<textarea data-field="notes">${esc(v.notes||'')}</textarea></label><div class="actions"><button class="primary" data-save="1">✓ Terminer et enregistrer</button><button data-back="1">Retour</button></div></section>`;
 }
 renderSession=function(){
  const s=sessions.find(x=>x.id===openId);
@@ -3073,9 +3074,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 const v9SettingsBefore=renderSettings;
 renderSettings=function(){return `<section class="card"><h3>Son des chronomètres</h3><p class="mini">Teste le signal sur cet iPhone. Le volume multimédia doit être audible.</p><button class="primary" data-v9-sound-test="1">🔊 Tester et activer le son</button><p class="mini">Safari iOS peut suspendre une application web verrouillée. Le signal est fiabilisé lorsque l’app reste ouverte ; la vibration sert de secours lorsqu’elle est disponible.</p></section>`+v9SettingsBefore()};
 const v9HeaderBefore=header;
-header=function(){return v9HeaderBefore().replace(/Mon Training V8\.7|V8\.7|V8\b/g,'V9.4').replace(/forme durable[^<]*/i,'physique athlétique • cardio • performance')};
+header=function(){return v9HeaderBefore().replace(/Mon Training V8\.7|V8\.7|V8\b/g,'V9.5').replace(/forme durable[^<]*/i,'physique athlétique • cardio • performance')};
 const v9RenderBefore=render;
-render=function(){v9RenderBefore();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.4 · Hybride');if(v9Clock().running&&openId)v9StartClockLoop()};
+render=function(){v9RenderBefore();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.5 · Hybride');if(v9Clock().running&&openId)v9StartClockLoop()};
 
 
 
@@ -3104,7 +3105,7 @@ renderSession=function(){
 };
 
 const v91RenderBefore=render;
-render=function(){v91RenderBefore();v91SeriesControls();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.4 · Hybride')};
+render=function(){v91RenderBefore();v91SeriesControls();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.5 · Hybride')};
 document.addEventListener('click',e=>{
  const add=e.target.closest('[data-v91-add-set]'),remove=e.target.closest('[data-v91-remove-set]');
  if(!add&&!remove)return;
@@ -3183,10 +3184,144 @@ document.addEventListener('click',e=>{
 const v94HeaderBefore=header;
 header=function(){let h=v94HeaderBefore();if(view==='lexicon')h=h.replace('Lexique des exercices','Bibliothèque');return h};
 const v94RenderBefore=render;
-render=function(){v94RenderBefore();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.4 · Hybride')};
+render=function(){v94RenderBefore();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.5 · Hybride')};
 const v94Style=document.createElement('style');v94Style.textContent=`
 .v94-wod-card summary{display:flex;flex-direction:column;gap:5px}.v94-wod-card h3{margin:14px 0 7px}.v94-wod-card p{margin:6px 0}
 `;document.head.append(v94Style);
+
+
+// V9.5 — mesure des durées et statistiques cardio structurées.
+function v95ExerciseKey(name){
+ const key=String(name||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ return ({'developpe couche':'developpe couche barre','tirage vertical prise neutre':'tirage vertical neutre serre','tirage vertical neutre':'tirage vertical neutre serre','triceps poulie':'extension triceps a la poulie'}[key]||key);
+}
+function v95Variant(entry){return entry.wodAVariant||(entry.done||Number(entry.rounds)>0?'legacy':'toes6')}
+function v95SportTime(s){s=Math.max(0,Math.floor(Number(s)||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;return (h?h+' h ':'')+(m||h?m+' min ':'')+r+' s'}
+function v95KnownDuration(v){const n=Number(v.durationSeconds);return Number.isFinite(n)&&n>0?n:null}
+function v95BikeBlocks(id,v){
+ if(!['v9WodA','v9WodB'].includes(id))return [];
+ return ['wodBikeAmrap','wodBikeMain'].map((key,i)=>({label:i===0?'BikeErg AMRAP':id==='v9WodA'?'BikeErg zone 2':'BikeErg intervalles',...(v[key]||{})})).filter(b=>['minutes','watts','rpm','distance','calories'].some(k=>String(b[k]??'').trim()!==''));
+}
+function v95BikeFields(v,key,label){
+ const b=v[key]||{};
+ return '<details class="card"><summary><b>'+esc(label)+'</b></summary><p class="mini">Valeurs du moniteur pour ce bloc uniquement. Laisse vide si non mesuré.</p><div class="grid">'+[['minutes','Durée (min)'],['watts','Watts moyens'],['rpm','Cadence (RPM)'],['distance','Distance (m)'],['calories','Calories']].map(([k,l])=>formInput(l,key+'.'+k,b[k]??'','number','min="0"')).join('')+'</div></details>';
+}
+function v95BikeLine(b){return b.label+' : '+[['minutes','min'],['watts','W'],['rpm','RPM'],['distance','m'],['calories','kcal']].filter(([k])=>String(b[k]??'').trim()!=='').map(([k,u])=>b[k]+' '+u).join(' · ')}
+function v95WodResult(id,v){
+ const n=Math.max(0,Number(v.rounds)||0),extra=Math.max(0,Number(v.extraReps)||0),a=id==='v9WodA',legacy=v95Variant(v)==='legacy';
+ const list=a?[[15,'cal BikeErg'],[20,'pompes'],[legacy?12:6,legacy?'relevés de genoux':'Toes-to-Bar'],[30,'jumping jacks'],[30,'s gainage']]:[[15,'cal BikeErg'],[10,'DC 45 kg'],[10,'rowing haltères'],[15,'squats'],[8,'burpees']];
+ return 'AMRAP 20 min — '+(a?(legacy?'version initiale (relevés de genoux)':'version Toes-to-Bar'):'Full Body')+' : '+n+' tour(s) + '+extra+' répétition(s) supplémentaires. Volume des tours complets : '+list.map(([qty,name])=>qty*n+' '+name).join(' ; ');
+}
+function v95ProgramReport(){
+ return V9_SESSIONS.map(x=>{
+  if(x.kind==='strength')return x.name+' : '+(template81(x.id,todayISO())||EX[x.id]).map(ex=>ex[0]+' '+ex[2]+' × '+ex[4]+(/hollow|gainage/i.test(ex[0])?' s':ex[3]?' à '+ex[3]+' kg':'')+' (repos '+ex[5]+' s)').join(' ; ');
+  return x.name+' : AMRAP 20 min — '+(x.id==='v9WodA'?'15 cal BikeErg, 20 pompes, 6 Toes-to-Bar, 30 jumping jacks, 30 s gainage ; zone 2 20 min':'15 cal BikeErg, 10 DC à 45 kg, 10 rowing haltères, 15 squats, 8 burpees ; intervalles BikeErg 15 min');
+ }).join('\n');
+}
+window.v95ProgramReport=v95ProgramReport;
+const v95FormatBefore=formatEntry;
+formatEntry=function(k,v){
+ const id=k.split('|')[1],duration=v95KnownDuration(v);
+ let h=v95FormatBefore(k,v).replace(/\s*;\s*douleur (?:genou|dos|bras|avant-bras)\s*[^;\n]*/gi,'');
+ if(['v9WodA','v9WodB'].includes(id)){
+  const lines=h.split('\n');lines[1]=v95WodResult(id,v);h=lines.join('\n');
+  h+='\n'+v95BikeBlocks(id,v).map(v95BikeLine).join('\n');
+ }
+ if(v94WodById(id)){
+  const lines=h.split('\n');lines[1]='WOD '+v94WodById(id).name+' ('+(v.wodVersion||'scaled')+') : '+[v.rounds!==undefined?v.rounds+' tours':null,v.extraReps!==undefined?v.extraReps+' rép. supplémentaires':null,v.resultTime?'temps '+v.resultTime:null,v.score!==undefined?'score '+v.score:null].filter(Boolean).join(' · ');h=lines.join('\n');
+ }
+ return h.trim()+'\nDurée réelle : '+(duration?v95SportTime(duration):'non renseignée');
+};
+
+// Preserve existing records; freeze abandoned running clocks at their recorded save time.
+let v95Migrated=false;
+for(const [k,v] of Object.entries(data.entries||{})){
+ if(k.endsWith('|v9WodA')&&!v.wodAVariant&&(v.done||Number(v.rounds)>0)){v.wodAVariant='legacy';v95Migrated=true}
+ const c=data.v9.sessionClocks[k];
+ if(v.done&&c?.running){
+  const end=Date.parse(v.updatedAt||''),start=Number(c.startedAt);
+  if(Number.isFinite(end)&&start>0&&end>=start){
+   const elapsed=Math.max(0,Number(c.elapsed)||0)+Math.floor((end-start)/1000);
+   c.elapsed=elapsed;c.running=false;c.startedAt=null;c.finishedAt=new Date(end).toISOString();
+   if(!v95KnownDuration(v)&&elapsed>0){v.durationSeconds=elapsed;v.sessionFinishedAt=c.finishedAt;v.sessionStartedAt=c.firstStartedAt||null;v.durationSource='recovered-save-time'}
+  }else{c.running=false;c.startedAt=null}
+  v95Migrated=true;
+ }
+ // Only migrate the explicit monitor values in the old WOD note; never infer a duration.
+ if(k.endsWith('|v9WodA')&&v.done&&!v.wodBikeMain){
+  const m=String(v.notes||'').match(/Bikerg:\s*moyenne de\s*(\d+(?:[.,]\d+)?)\s*w,\s*(\d+(?:[.,]\d+)?)\s*rpm,\s*(\d+)\s*m,\s*(\d+)\s*c\b/i);
+  if(m){v.wodBikeMain={watts:m[1].replace(',','.'),rpm:m[2].replace(',','.'),distance:m[3],calories:m[4]};v95Migrated=true}
+ }
+}
+if(v95Migrated)persist();
+
+const v95SetBefore=set;
+set=function(id,d,patch){
+ const old=get(id,d),next={...patch},key=d+'|'+id;
+ if(id==='v9WodA'&&!old.wodAVariant&&!next.wodAVariant)next.wodAVariant=v95Variant(old);
+ if(next.done===true&&(!old.done||data.v9.sessionClocks[key]?.running)){
+  const c=data.v9.sessionClocks[key];
+  if(c&&(c.running||v9Elapsed(c)>0)){
+   const now=new Date().toISOString();c.elapsed=v9Elapsed(c);c.running=false;c.startedAt=null;c.finishedAt=now;
+   next.durationSeconds=c.elapsed;next.sessionStartedAt=c.firstStartedAt||null;next.sessionFinishedAt=now;next.durationSource='clock';
+  }
+  if(openId===id&&date===d){
+   v9StopClockLoop();clearTimeout(v9IntervalState);v9IntervalState=null;
+   clearInterval(timerInterval);clearInterval(guidedInterval);stopWarmup();stopStableTimer();
+   timerSoundPending=false;document.querySelector('#timer').className='timer';v10WakeSync();
+  }
+ }
+ return v95SetBefore(id,d,next);
+};
+const v95SessionBefore=renderSession;
+renderSession=function(){
+ let h=v95SessionBefore();const v=get(openId,date);
+ if(!h.includes('data-v9-session-time')&&openId&&sessions.some(x=>x.id===openId))h=h.replace('<button data-back="1">← Retour</button>','<button data-back="1">← Retour</button>'+v9ClockPanel());
+ if(['v9WodA','v9WodB'].includes(openId)){
+  const legacy=openId==='v9WodA'&&v95Variant(v)==='legacy';
+  if(legacy)h=h.replace('AMRAP · 20 min</h3>','AMRAP · 20 min</h3><p class="mini">Version historique : relevés de genoux (score non comparable aux Toes-to-Bar).</p>');
+  h=h.replace('<section class="card"><h3>4. Retour au calme',v95BikeFields(v,'wodBikeAmrap','Mesures BikeErg — AMRAP')+v95BikeFields(v,'wodBikeMain',openId==='v9WodA'?'Mesures BikeErg — zone 2':'Mesures BikeErg — intervalles')+'<section class="card"><h3>4. Retour au calme');
+ }
+ return h;
+};
+const v95MonthBefore=v73MonthStats;
+v73MonthStats=function(month){
+ const st=v95MonthBefore(month);
+ for(const [k,v] of st.rows)for(const b of v95BikeBlocks(k.split('|')[1],v)){
+  st.bikeMinutes+=Math.max(0,Number(b.minutes)||0);st.bikeCalories+=Math.max(0,Number(b.calories)||0);st.bikeDistance+=Math.max(0,Number(b.distance)||0);
+ }
+ st.muscle+=st.rows.filter(([k])=>['v9UpperA','v9UpperB','v9Legs'].includes(k.split('|')[1])).length;
+ return st;
+};
+let v95Period='week',v95Day=todayISO();
+function v95TimePanel(){
+ const rows=v73ProgressRows().filter(([k,v])=>!data.ignoredActivities?.[k]);
+ const start=isoOf(monday(v95Day)),end=plus(start,6),month=v95Day.slice(0,7);
+ const range=(kind,k)=>kind==='day'?k.slice(0,10)===v95Day:kind==='week'?k.slice(0,10)>=start&&k.slice(0,10)<=end:k.startsWith(month);
+ const summary=kind=>{const a=rows.filter(([k])=>range(kind,k));return {seconds:a.reduce((n,[,v])=>n+(v95KnownDuration(v)||0),0),missing:a.filter(([,v])=>!v95KnownDuration(v)).length}};
+ const stats=['day','week','month'].map((kind,i)=>{const t=summary(kind);return '<div class="card"><small>'+['Jour','Semaine','Mois'][i]+'</small><h3>'+v95SportTime(t.seconds)+'</h3><small>'+t.missing+' durée(s) non renseignée(s)</small></div>'}).join('');
+ const entries=rows.filter(([k])=>range(v95Period,k)).sort(([a],[b])=>b.localeCompare(a));
+ return '<section class="card"><h2>Temps de sport enregistré</h2><label>Date de référence<input type="date" id="v95-time-day" value="'+esc(v95Day)+'"></label><div class="grid">'+stats+'</div><p class="mini">Durées réelles uniquement, séances terminées. Aucun temps estimé à partir du programme.</p><div class="actions">'+[['day','Jour'],['week','Semaine'],['month','Mois']].map(([k,l])=>'<button '+(k===v95Period?'class="primary" ':'')+'data-v95-period="'+k+'">'+l+'</button>').join('')+'</div><details><summary>Détail des séances</summary>'+entries.map(([key,v])=>'<p class="mini">'+esc(key.slice(0,10)+' · '+(sessions.find(s=>s.id===key.split('|')[1])?.name||key.split('|')[1])+' · '+(v95KnownDuration(v)?v95SportTime(v.durationSeconds):'durée non renseignée'))+'</p>').join('')+'</details></section><section class="card"><h2>BikeErg dans les WOD</h2><p class="mini">Mesures des blocs cardio, distinctes des tests BikeErg de 20 min à frais. Incluses dans le bilan mensuel cardio.</p>'+entries.flatMap(([k,v])=>v95BikeBlocks(k.split('|')[1],v).map(b=>'<p class="mini">'+esc(k.slice(0,10)+' · '+v95BikeLine(b))+'</p>')).join('')+'</section>';
+}
+const v95RenderBefore=render;
+render=function(){
+ v95RenderBefore();
+ if(openId==='v9Legs')document.querySelectorAll('#app .exercise').forEach(el=>{
+  const title=el.querySelector('b,h3')?.textContent||'';
+  if(!/hollow hold/i.test(title))return;
+  el.querySelectorAll('label').forEach(label=>{
+   const input=label.querySelector('input[data-field]');
+   if(!input)return;
+   if(/\.reps$/.test(input.dataset.field)&&label.firstChild?.nodeType===3)label.firstChild.nodeValue='Durée (s)';
+   if(/\.kg$/.test(input.dataset.field))label.style.display='none';
+  });
+ });
+};
+const v95ProgressBefore=renderProgress;
+renderProgress=function(){return v95TimePanel()+v95ProgressBefore()};
+document.addEventListener('change',e=>{if(e.target.id==='v95-time-day'&&e.target.value){v95Day=e.target.value;render()}},true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-v95-period]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();v95Period=b.dataset.v95Period;render()},true);
+
 
 const v9Style=document.createElement('style');v9Style.textContent=`
 .v9-session-clock{border-color:#3e8dd8;background:linear-gradient(135deg,#16283c,#1d2025)}
