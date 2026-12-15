@@ -1,6 +1,6 @@
-Mon Training V9.5 — Hybrid
+Mon Training V9.6 — Hybrid
 
-NOUVEAUTÉS V9.5
+NOUVEAUTÉS V9.6
 - Bibliothèque facultative de 10 WOD classiques.
 - Versions classique et adaptée, difficulté, durée et matériel.
 - Lancement immédiat ou ajout à une date choisie.
@@ -39,4 +39,6 @@ INSTALLATION GITHUB
 LIMITATION IOS
 Safari peut suspendre une application web lorsque l'iPhone est verrouillé. Le son est fiabilisé lorsque l'application reste ouverte ; la programmation Web Audio et la vibration sont conservées comme secours.
 
-V9.5 : Toes-to-Bar x6, Hollow Hold groupé, durée réelle par jour/semaine/mois, arrêt automatique du chrono, mesures BikeErg dans les WOD et bilan exporté corrigé. Les anciens scores WOD sont conservés avec leur variante.
+V9.6 : Toes-to-Bar x6, Hollow Hold groupé, durée réelle par jour/semaine/mois, arrêt automatique du chrono, mesures BikeErg dans les WOD et bilan exporté corrigé. Les anciens scores WOD sont conservés avec leur variante.
+
+V9.6 : cartes Jour/Semaine/Mois cliquables, détail visible, correction manuelle des durées anciennes ou manquantes, récupération à partir des horodatages disponibles.

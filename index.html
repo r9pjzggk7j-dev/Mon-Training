@@ -3074,9 +3074,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 const v9SettingsBefore=renderSettings;
 renderSettings=function(){return `<section class="card"><h3>Son des chronomètres</h3><p class="mini">Teste le signal sur cet iPhone. Le volume multimédia doit être audible.</p><button class="primary" data-v9-sound-test="1">🔊 Tester et activer le son</button><p class="mini">Safari iOS peut suspendre une application web verrouillée. Le signal est fiabilisé lorsque l’app reste ouverte ; la vibration sert de secours lorsqu’elle est disponible.</p></section>`+v9SettingsBefore()};
 const v9HeaderBefore=header;
-header=function(){return v9HeaderBefore().replace(/Mon Training V8\.7|V8\.7|V8\b/g,'V9.5').replace(/forme durable[^<]*/i,'physique athlétique • cardio • performance')};
+header=function(){return v9HeaderBefore().replace(/Mon Training V8\.7|V8\.7|V8\b/g,'V9.6').replace(/forme durable[^<]*/i,'physique athlétique • cardio • performance')};
 const v9RenderBefore=render;
-render=function(){v9RenderBefore();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.5 · Hybride');if(v9Clock().running&&openId)v9StartClockLoop()};
+render=function(){v9RenderBefore();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.6 · Hybride');if(v9Clock().running&&openId)v9StartClockLoop()};
 
 
 
@@ -3105,7 +3105,7 @@ renderSession=function(){
 };
 
 const v91RenderBefore=render;
-render=function(){v91RenderBefore();v91SeriesControls();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.5 · Hybride')};
+render=function(){v91RenderBefore();v91SeriesControls();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.6 · Hybride')};
 document.addEventListener('click',e=>{
  const add=e.target.closest('[data-v91-add-set]'),remove=e.target.closest('[data-v91-remove-set]');
  if(!add&&!remove)return;
@@ -3184,7 +3184,7 @@ document.addEventListener('click',e=>{
 const v94HeaderBefore=header;
 header=function(){let h=v94HeaderBefore();if(view==='lexicon')h=h.replace('Lexique des exercices','Bibliothèque');return h};
 const v94RenderBefore=render;
-render=function(){v94RenderBefore();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.5 · Hybride')};
+render=function(){v94RenderBefore();document.querySelectorAll('.mt534h-version').forEach(x=>x.textContent='Mon Training V9.6 · Hybride')};
 const v94Style=document.createElement('style');v94Style.textContent=`
 .v94-wod-card summary{display:flex;flex-direction:column;gap:5px}.v94-wod-card h3{margin:14px 0 7px}.v94-wod-card p{margin:6px 0}
 `;document.head.append(v94Style);
@@ -3253,6 +3253,19 @@ for(const [k,v] of Object.entries(data.entries||{})){
   if(m){v.wodBikeMain={watts:m[1].replace(',','.'),rpm:m[2].replace(',','.'),distance:m[3],calories:m[4]};v95Migrated=true}
  }
 }
+// Recover only when the backup contains a recorded start and saved finish or finished clock.
+for(const [key,v] of Object.entries(data.entries||{})){
+ if(!v.done||v95KnownDuration(v))continue;
+ const c=data.v9.sessionClocks[key];if(!c)continue;
+ const finished=Date.parse(c.finishedAt||''),saved=Date.parse(v.updatedAt||''),start=Date.parse(c.firstStartedAt||v.sessionStartedAt||'');
+ let seconds=null;
+ if(Number(c.elapsed)>0&&Number.isFinite(finished))seconds=Number(c.elapsed);
+ else if(Number.isFinite(start)&&Number.isFinite(saved)&&saved>start&&saved-start<=6*3600000&&Number(c.elapsed||0)===0)seconds=Math.floor((saved-start)/1000);
+ if(seconds>0){
+  v.durationSeconds=seconds;v.durationSource='recovered-save-time';
+  c.elapsed=seconds;c.running=false;c.startedAt=null;v95Migrated=true;
+ }
+}
 if(v95Migrated)persist();
 
 const v95SetBefore=set;
@@ -3294,14 +3307,22 @@ v73MonthStats=function(month){
  return st;
 };
 let v95Period='week',v95Day=todayISO();
+let v96EditKey=null;
+function v96TimeShort(sec){sec=Math.max(0,Math.floor(Number(sec)||0));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),r=sec%60;return h?h+' h '+String(m).padStart(2,'0')+' min':m?m+' min'+(r?' '+r+' s':''):r+' s'}
+function v96DateLabel(d){return new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}
 function v95TimePanel(){
  const rows=v73ProgressRows().filter(([k,v])=>!data.ignoredActivities?.[k]);
  const start=isoOf(monday(v95Day)),end=plus(start,6),month=v95Day.slice(0,7);
  const range=(kind,k)=>kind==='day'?k.slice(0,10)===v95Day:kind==='week'?k.slice(0,10)>=start&&k.slice(0,10)<=end:k.startsWith(month);
- const summary=kind=>{const a=rows.filter(([k])=>range(kind,k));return {seconds:a.reduce((n,[,v])=>n+(v95KnownDuration(v)||0),0),missing:a.filter(([,v])=>!v95KnownDuration(v)).length}};
- const stats=['day','week','month'].map((kind,i)=>{const t=summary(kind);return '<div class="card"><small>'+['Jour','Semaine','Mois'][i]+'</small><h3>'+v95SportTime(t.seconds)+'</h3><small>'+t.missing+' durée(s) non renseignée(s)</small></div>'}).join('');
+ const summary=kind=>{const a=rows.filter(([k])=>range(kind,k));return {seconds:a.reduce((n,[,v])=>n+(v95KnownDuration(v)||0),0),known:a.filter(([,v])=>v95KnownDuration(v)).length,missing:a.filter(([,v])=>!v95KnownDuration(v)).length}};
+ const stats=['day','week','month'].map((kind,i)=>{const t=summary(kind);return '<button type="button" class="v96-period '+(kind===v95Period?'selected':'')+'" aria-pressed="'+(kind===v95Period)+'" data-v95-period="'+kind+'"><span><b>'+['Jour','Semaine','Mois'][i]+'</b><small>'+[v96DateLabel(v95Day),v96DateLabel(start)+' – '+v96DateLabel(end),new Date(v95Day+'T12:00:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'})][i]+'</small></span><span class="v96-period-result"><strong>'+(t.known?v96TimeShort(t.seconds):'—')+'</strong><small>'+(t.missing?t.missing+' durée'+(t.missing>1?'s':'')+' manquante'+(t.missing>1?'s':''):t.known+' séance'+(t.known!==1?'s':''))+'</small></span></button>'}).join('');
  const entries=rows.filter(([k])=>range(v95Period,k)).sort(([a],[b])=>b.localeCompare(a));
- return '<section class="card"><h2>Temps de sport enregistré</h2><label>Date de référence<input type="date" id="v95-time-day" value="'+esc(v95Day)+'"></label><div class="grid">'+stats+'</div><p class="mini">Durées réelles uniquement, séances terminées. Aucun temps estimé à partir du programme.</p><div class="actions">'+[['day','Jour'],['week','Semaine'],['month','Mois']].map(([k,l])=>'<button '+(k===v95Period?'class="primary" ':'')+'data-v95-period="'+k+'">'+l+'</button>').join('')+'</div><details><summary>Détail des séances</summary>'+entries.map(([key,v])=>'<p class="mini">'+esc(key.slice(0,10)+' · '+(sessions.find(s=>s.id===key.split('|')[1])?.name||key.split('|')[1])+' · '+(v95KnownDuration(v)?v95SportTime(v.durationSeconds):'durée non renseignée'))+'</p>').join('')+'</details></section><section class="card"><h2>BikeErg dans les WOD</h2><p class="mini">Mesures des blocs cardio, distinctes des tests BikeErg de 20 min à frais. Incluses dans le bilan mensuel cardio.</p>'+entries.flatMap(([k,v])=>v95BikeBlocks(k.split('|')[1],v).map(b=>'<p class="mini">'+esc(k.slice(0,10)+' · '+v95BikeLine(b))+'</p>')).join('')+'</section>';
+ const detail=entries.map(([key,v])=>{
+  const id=key.split('|')[1],duration=v95KnownDuration(v),editing=v96EditKey===key,estimated=v.durationSource==='recovered-save-time';
+  return '<div class="v96-session"><div class="row"><span><small>'+esc(v96DateLabel(key.slice(0,10)))+'</small><b>'+esc(sessions.find(s=>s.id===id)?.name||v.activityName||id)+'</b></span><strong>'+(duration?esc(v96TimeShort(duration)):'—')+'</strong></div>'+(estimated?'<small>Durée reconstituée à partir de l’heure de sauvegarde</small>':'')+(editing?'<div class="grid"><label>Minutes<input id="v96-min" type="number" step="1" min="0" max="1440" value="'+(duration?Math.floor(duration/60):'')+'"></label><label>Secondes<input id="v96-sec" type="number" step="1" min="0" max="59" value="'+(duration?duration%60:0)+'"></label></div><div class="actions"><button type="button" class="primary" data-v96-save="'+esc(key)+'">Enregistrer</button><button type="button" data-v96-cancel="1">Annuler</button></div>':'<button type="button" class="v96-edit" data-v96-edit="'+esc(key)+'">'+(duration?'Modifier la durée':'＋ Renseigner la durée')+'</button>')+'</div>';
+ }).join('');
+ const bike=entries.flatMap(([k,v])=>v95BikeBlocks(k.split('|')[1],v).map(b=>'<p class="mini">'+esc(k.slice(0,10)+' · '+v95BikeLine(b))+'</p>')).join('');
+ return '<section class="card v96-time-panel"><h2>Temps de sport enregistré</h2><label>Date de référence<input type="date" id="v95-time-day" value="'+esc(v95Day)+'"></label><div class="v96-period-list">'+stats+'</div><h3>Détail · '+({day:'Jour',week:'Semaine',month:'Mois'}[v95Period])+'</h3>'+ (detail||'<p class="mini">Aucune séance terminée sur cette période.</p>')+'<p class="mini">Les durées manquantes ne sont pas incluses. Tu peux les renseigner ici.</p></section><section class="card"><h2>BikeErg dans les WOD</h2><p class="mini">Période : '+({day:'Jour',week:'Semaine',month:'Mois'}[v95Period])+' · Mesures distinctes des tests BikeErg à frais.</p>'+(bike||'<p class="mini">Aucune mesure enregistrée sur cette période.</p>')+'</section>';
 }
 const v95RenderBefore=render;
 render=function(){
@@ -3319,8 +3340,36 @@ render=function(){
 };
 const v95ProgressBefore=renderProgress;
 renderProgress=function(){return v95TimePanel()+v95ProgressBefore()};
-document.addEventListener('change',e=>{if(e.target.id==='v95-time-day'&&e.target.value){v95Day=e.target.value;render()}},true);
-document.addEventListener('click',e=>{const b=e.target.closest('[data-v95-period]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();v95Period=b.dataset.v95Period;render()},true);
+document.addEventListener('change',e=>{if(e.target.id==='v95-time-day'&&e.target.value){v95Day=e.target.value;v96EditKey=null;render()}},true);
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-v95-period],[data-v96-edit],[data-v96-save],[data-v96-cancel]');if(!b)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(b.dataset.v95Period){v95Period=b.dataset.v95Period;v96EditKey=null}
+ if(b.dataset.v96Edit)v96EditKey=b.dataset.v96Edit;
+ if(b.dataset.v96Cancel)v96EditKey=null;
+ if(b.dataset.v96Save){
+  const key=b.dataset.v96Save,v=data.entries[key];if(!v?.done)return;
+  const raw=document.querySelector('#v96-min')?.value??'',m=Number(raw),sec=Number(document.querySelector('#v96-sec')?.value||0);
+  if(raw===''||!Number.isInteger(m)||!Number.isInteger(sec)||m<0||m>1440||sec<0||sec>59||m*60+sec<=0){alert('Renseigne une durée valide (minutes et secondes).');return}
+  v.durationSeconds=m*60+sec;v.durationSource='manual';
+  const clock=data.v9.sessionClocks[key];if(clock){clock.running=false;clock.startedAt=null;clock.elapsed=v.durationSeconds}
+  persist();v96EditKey=null;
+ }
+ render();
+},true);
+const v96Style=document.createElement('style');v96Style.textContent=`
+.v96-time-panel input[type=date]{box-sizing:border-box;max-width:100%;min-width:0}
+.v96-period-list{display:grid;gap:8px;margin:12px 0 20px}
+.v96-period{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;gap:10px;padding:13px;border:1px solid var(--line);background:#172d47;color:var(--txt)}
+.v96-period.selected{border:2px solid #65a7ff;background:#19487c;padding:12px}
+.v96-period span{display:grid;gap:4px;min-width:0}
+.v96-period small{font-size:12px;line-height:1.35;color:#c5d6ea}
+.v96-period-result{text-align:right;flex-shrink:0}.v96-period-result strong{font-size:18px}
+.v96-session{border-top:1px solid var(--line);padding:11px 0}
+.v96-session .row>span{display:grid;gap:4px;min-width:0}.v96-session .row>strong{white-space:nowrap;font-size:15px}
+.v96-edit{margin-top:8px;font-size:13px;padding:8px 10px}
+`;document.head.append(v96Style);
+
 
 
 const v9Style=document.createElement('style');v9Style.textContent=`
